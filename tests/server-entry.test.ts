@@ -172,6 +172,48 @@ it("marks a noindex site served at the root too", async () => {
     expect(res.headers.get("x-robots-tag")).toBe("noindex")
 })
 
+it("keeps a noindex site's preview robots header whole", async () => {
+    calls.noindex = true
+    calls.respond = () =>
+        new Response("page", {
+            headers: { "X-Robots-Tag": "noindex, nofollow" },
+        })
+    const server = await entry()
+
+    const res = await server.fetch(
+        new Request("https://docs.test.invalid/guide"),
+    )
+
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow")
+})
+
+it("adds noindex beside another robots directive", async () => {
+    calls.noindex = true
+    calls.respond = () =>
+        new Response("page", { headers: { "X-Robots-Tag": "nofollow" } })
+    const server = await entry()
+
+    const res = await server.fetch(
+        new Request("https://docs.test.invalid/guide"),
+    )
+
+    expect(res.headers.get("x-robots-tag")).toBe("nofollow, noindex")
+})
+
+it("marks a noindex site's redirect into its base path", async () => {
+    calls.noindex = true
+    calls.basePath = "/docs"
+    const server = await entry()
+
+    const res = await server.fetch(
+        new Request("https://docs.test.invalid/guide"),
+    )
+
+    expect(res.status).toBe(308)
+    expect(res.headers.get("location")).toBe("/docs/guide")
+    expect(res.headers.get("x-robots-tag")).toBe("noindex")
+})
+
 it("leaves an indexed site's responses unmarked", async () => {
     calls.respond = () => new Response("page")
     const server = await entry()

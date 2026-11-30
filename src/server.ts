@@ -93,12 +93,26 @@ export default createServerEntry({
         // A noindex site marks every response it serves, whichever route or
         // middleware produced it, so no surface (HTML, .md, llms*, search,
         // MCP, sitemaps) can forget. Cached like any other response: the
-        // host purges the site when the flag changes.
+        // host purges the site when the flag changes. A header that already
+        // says noindex (a preview's "noindex, nofollow") is kept whole, and
+        // any other robots directive keeps its place before noindex.
+        const robots = (existing: string | null): string | null =>
+            !resolution?.noindex ||
+            existing
+                ?.split(",")
+                .some(
+                    (directive) => directive.trim().toLowerCase() === "noindex",
+                )
+                ? null
+                : existing
+                  ? `${existing}, noindex`
+                  : "noindex"
         const respond = async (served: Request): Promise<Response> => {
             const response = await siteScope().run(scope, () => serve(served))
-            if (!resolution?.noindex) return response
+            const marking = robots(response.headers.get("X-Robots-Tag"))
+            if (!marking) return response
             const marked = new Response(response.body, response)
-            marked.headers.set("X-Robots-Tag", "noindex")
+            marked.headers.set("X-Robots-Tag", marking)
             return marked
         }
         if (!scope.basePath) return respond(request)
@@ -136,6 +150,8 @@ export default createServerEntry({
                 !cacheTag.includes(",")
             )
                 headers.set("Vercel-Cache-Tag", cacheTag)
+            const marking = robots(null)
+            if (marking) headers.set("X-Robots-Tag", marking)
             return new Response(null, { status: 308, headers })
         }
 
