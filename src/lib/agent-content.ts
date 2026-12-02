@@ -190,6 +190,14 @@ async function buildSearchServer(ctx: DocsContext, slugs: string[]) {
             ORAMA_LANGUAGES[(ctx.activeLocale ?? "en").split("-")[0] ?? "en"] ??
             "english",
         indexes,
+        search: {
+            // An advanced index defaults to exact terms only: a one-edit
+            // typo ("authentification", "webhoks") found nothing, while
+            // fumadocs' simple index tolerates one edit. Match that — a
+            // typo'd term still ranks below its exact matches (BM25), and
+            // 2+ edits stay exact so short terms don't drown results.
+            tolerance: 1,
+        },
     })
     // Resolve once the index exists, and surface a failed build as this
     // build's rejection (dropped from the memo, retried next request)
